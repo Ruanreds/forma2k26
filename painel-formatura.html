@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de áudio da formatura</title>
+<style>
+:root{--bg:#e9edf2;--ink:#1b2433;--muted:#5b667a;--card:#fff;--line:#ccd3de;--accent:#8c1d3a;--accent-ink:#fff;--gold:#b88a2a;--ok:#1f7a4d}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:28px 20px 8px;max-width:980px;margin:0 auto}
+h1{font:700 clamp(1.7rem,4vw,2.4rem)/1.15 Georgia,"Times New Roman",serif;margin:0 0 6px}
+header p{margin:0;color:var(--muted);max-width:60ch}
+nav{max-width:980px;margin:18px auto 0;padding:0 20px;display:flex;gap:8px}
+nav button{font:inherit;font-weight:600;padding:10px 18px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px 8px 0 0;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--card);border-bottom-color:var(--card);color:var(--accent)}
+main{max-width:980px;margin:0 auto;padding:0 20px 60px}
+section{background:var(--card);border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:20px}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:#f6f8fb;color:var(--ink);cursor:pointer;font-weight:600}
+.btn:hover{background:#eaeff6}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:#74172f}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.hint{color:var(--muted);font-size:.9rem}
+.cue{border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.cue.playing{border-left-color:var(--ok);background:#f2faf5}
+.cue.empty .play{opacity:.4;pointer-events:none}
+.play{width:84px;height:84px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:2rem;cursor:pointer;display:grid;place-items:center}
+.play:hover{background:#74172f}
+.cue.playing .play{background:var(--ok)}
+.info{min-width:0}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.name{font:700 1.15rem Georgia,serif;border:0;border-bottom:1px dashed var(--line);background:transparent;color:var(--ink);padding:2px 0;min-width:0;flex:1 1 180px}
+.file{color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 8px}
+.prog{width:100%;height:8px;accent-color:var(--accent)}
+.time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;display:flex;justify-content:space-between}
+.ctrl{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;align-items:center}
+.ctrl label{display:flex;align-items:center;gap:6px;font-size:.88rem;color:var(--muted)}
+.ctrl input[type=range]{width:120px;accent-color:var(--accent)}
+.ctrl input[type=number]{width:60px;padding:4px;border:1px solid var(--line);border-radius:6px}
+.small{padding:6px 10px;font-size:.85rem}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.over{border-color:var(--accent);background:#fbf1f4}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
+.grid input,.grid select{padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.msg{margin-top:12px;font-weight:600}
+.msg.err{color:#b3261e}
+.msg.ok{color:var(--ok)}
+progress{width:100%;height:10px;accent-color:var(--accent)}
+.auth{max-width:980px;margin:14px auto 0;padding:0 20px}
+.auth .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.auth .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 100%}
+.auth input{padding:8px;border:1px solid var(--line);border-radius:6px;min-width:0;flex:1 1 180px}
+.hint.err{color:#b3261e;font-weight:600}
+.lib{padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);max-width:200px}
+@media(max-width:560px){.cue{grid-template-columns:1fr}.play{width:68px;height:68px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel de áudio da formatura</h1>
+  <p>Carregue as músicas no navegador, ligue cada uma a um momento da cerimônia e toque com fade. Nada é enviado para a internet: os arquivos ficam só neste computador.</p>
+</header>
+
+<div class="auth"><div class="box">
+  <span class="hint" id="authMsg"></span>
+  <div class="row" id="loginForm" hidden>
+    <input type="email" id="lgEmail" placeholder="E-mail" autocomplete="username" aria-label="E-mail">
+    <input type="password" id="lgPass" placeholder="Senha" autocomplete="current-password" aria-label="Senha">
+    <button class="btn primary" id="loginBtn">Entrar</button>
+  </div>
+  <div class="row" id="userBar" hidden>
+    <strong id="userMail"></strong>
+    <button class="btn small" id="logoutBtn">Sair</button>
+  </div>
+</div></div>
+
+<nav role="tablist">
+  <button role="tab" id="t1" aria-selected="true" aria-controls="p1">Painel da cerimônia</button>
+  <button role="tab" id="t2" aria-selected="false" aria-controls="p2">Converter para MP3</button>
+</nav>
+
+<main>
+<section id="p1" role="tabpanel" aria-labelledby="t1">
+  <div class="bar">
+    <button class="btn" id="addCue">Adicionar momento</button>
+    <button class="btn primary" id="stopAll">Parar tudo com fade</button>
+    <span class="hint">Dica: escolha o MP3 em cada momento e teste antes do evento. Clique no nome para renomear.</span>
+  </div>
+  <div class="bar" id="dbBar" hidden>
+    <button class="btn" id="upLib">Enviar MP3 para a biblioteca</button>
+    <input type="file" id="upLibIn" accept="audio/*" multiple hidden>
+    <button class="btn primary" id="saveCfg">Salvar painel no banco</button>
+    <span class="hint" id="dbMsg" role="status"></span>
+  </div>
+  <div id="cues"></div>
+</section>
+
+<section id="p2" role="tabpanel" aria-labelledby="t2" hidden>
+  <div class="drop" id="drop" tabindex="0" role="button">Arraste aqui um áudio ou vídeo (MP4, M4A, WAV, OGG, WEBM…) ou clique para escolher</div>
+  <input type="file" id="convFile" accept="audio/*,video/*" hidden>
+  <p class="hint" id="convInfo">Nenhum arquivo selecionado. A conversão usa o decodificador do navegador; se um formato não abrir, tente outro navegador (Chrome costuma aceitar mais formatos).</p>
+  <div class="grid">
+    <label>Início do trecho (segundos)<input type="number" id="cStart" min="0" step="0.1" value="0"></label>
+    <label>Fim do trecho (segundos)<input type="number" id="cEnd" min="0" step="0.1" value="0"></label>
+    <label>Qualidade<select id="cKbps"><option value="128">128 kbps (leve)</option><option value="192" selected>192 kbps (boa)</option><option value="320">320 kbps (máxima)</option></select></label>
+    <label>Fade in / out (segundos)<input type="number" id="cFade" min="0" max="10" step="0.5" value="0"></label>
+  </div>
+  <div class="bar">
+    <button class="btn" id="cPreview" disabled>Ouvir trecho</button>
+    <button class="btn primary" id="cGo" disabled>Converter e baixar MP3</button>
+    <button class="btn" id="cSave" disabled>Salvar no banco</button>
+  </div>
+  <progress id="cProg" value="0" max="1" hidden></progress>
+  <div class="msg" id="cMsg" role="status"></div>
+  <audio id="cAudio" hidden></audio>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ===== CONFIGURAÇÃO DO BANCO: cole a anon key (Supabase > Project Settings > API) ===== */
+const SUPABASE_URL="https://kbptiwxjwmwkmvamvqio.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_mFDU5dw8HhpOzqtAkgzwVA_hkG6h-tV";
+const BUCKET="formatura-audios";
+(function(){
+const $=s=>document.querySelector(s);
+let user=null,lib=[],lastMp3=null;
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+String(s).padStart(2,"0")};
+
+/* Abas */
+function tab(n){
+  [1,2].forEach(i=>{
+    $("#t"+i).setAttribute("aria-selected",i===n);
+    $("#p"+i).hidden=i!==n;
+  });
+}
+$("#t1").onclick=()=>tab(1);
+$("#t2").onclick=()=>tab(2);
+
+/* ---------- Painel ---------- */
+const cues=[];
+let nextId=1;
+const defaults=["Entrada da turma","Juramento","Entrega de diplomas","Saída"];
+
+function fade(c,target,secs,done){
+  clearInterval(c.timer);
+  const a=c.audio,from=a.volume,steps=Math.max(1,Math.round(secs*1000/30));
+  let i=0;
+  if(secs<=0){a.volume=target;done&&done();return}
+  c.fading=true;
+  c.timer=setInterval(()=>{
+    i++;
+    a.volume=Math.min(1,Math.max(0,from+(target-from)*i/steps));
+    if(i>=steps){clearInterval(c.timer);c.fading=false;done&&done()}
+  },30);
+}
+
+function addCue(name){
+  const c={id:nextId++,name:name||"Novo momento",vol:1,fin:2,fout:3,audio:new Audio(),url:null,file:""};
+  c.audio.preload="auto";
+  c.audio.addEventListener("ended",()=>{c.audio.currentTime=0;render(c)});
+  c.audio.addEventListener("timeupdate",()=>render(c,true));
+  cues.push(c);
+  build(c);
+  return c;
+}
+
+function build(c){
+  const el=document.createElement("div");
+  el.className="cue empty";
+  el.id="cue"+c.id;
+  el.innerHTML=
+   '<button class="play" aria-label="Tocar ou pausar">▶</button>'+
+   '<div class="info">'+
+    '<div class="top"><input class="name" aria-label="Nome do momento">'+
+    '<select class="lib" aria-label="Música da biblioteca" disabled><option value="">Da biblioteca…</option></select>'+
+    '<button class="btn small pick">Do computador</button>'+
+    '<button class="btn small stop">Parar</button>'+
+    '<button class="btn small del" aria-label="Remover momento">Remover</button>'+
+    '<input type="file" accept="audio/*" hidden></div>'+
+    '<div class="file">Nenhum arquivo escolhido</div>'+
+    '<input type="range" class="prog" min="0" max="1000" value="0" aria-label="Posição">'+
+    '<div class="time"><span class="cur">0:00</span><span class="dur">0:00</span></div>'+
+    '<div class="ctrl">'+
+     '<label>Volume <input type="range" class="vol" min="0" max="100" value="100"></label>'+
+     '<label>Fade in <input type="number" class="fin" min="0" max="15" step="0.5" value="2">s</label>'+
+     '<label>Fade out <input type="number" class="fout" min="0" max="15" step="0.5" value="3">s</label>'+
+    '</div>'+
+   '</div>';
+  $("#cues").appendChild(el);
+  const q=s=>el.querySelector(s);
+  const fileIn=q('input[type=file]');
+  syncCue(c);fillLib(c);
+  q(".name").oninput=e=>c.name=e.target.value;
+  q(".pick").onclick=()=>fileIn.click();
+  fileIn.onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    c.audioId=null;setSource(c,f,f.name);q(".lib").value="";
+  };
+  q(".lib").onchange=e=>pickLib(c,e.target.value);
+  q(".play").onclick=()=>toggle(c);
+  q(".stop").onclick=()=>stop(c);
+  q(".del").onclick=()=>{
+    c.audio.pause();if(c.url)URL.revokeObjectURL(c.url);
+    cues.splice(cues.indexOf(c),1);el.remove();
+  };
+  q(".vol").oninput=e=>{c.vol=e.target.value/100;if(!c.fading)c.audio.volume=c.vol};
+  q(".fin").onchange=e=>c.fin=+e.target.value||0;
+  q(".fout").onchange=e=>c.fout=+e.target.value||0;
+  q(".prog").oninput=e=>{if(c.audio.duration)c.audio.currentTime=e.target.value/1000*c.audio.duration};
+  render(c);
+}
+
+function setSource(c,blob,name){
+  if(c.url)URL.revokeObjectURL(c.url);
+  c.audio.pause();
+  c.url=URL.createObjectURL(blob);
+  c.audio.src=c.url;c.audio.volume=c.vol;c.file=name;
+  c.audio.onloadedmetadata=()=>render(c);
+  render(c);
+}
+function syncCue(c){
+  const el=$("#cue"+c.id);if(!el)return;
+  el.querySelector(".name").value=c.name;
+  el.querySelector(".vol").value=c.vol*100;
+  el.querySelector(".fin").value=c.fin;
+  el.querySelector(".fout").value=c.fout;
+}
+
+function render(c,light){
+  const el=$("#cue"+c.id);if(!el)return;
+  const a=c.audio,playing=!a.paused&&!a.ended;
+  el.classList.toggle("playing",playing);
+  el.classList.toggle("empty",!c.url);
+  el.querySelector(".play").textContent=playing?"❚❚":"▶";
+  el.querySelector(".cur").textContent=fmt(a.currentTime);
+  el.querySelector(".dur").textContent=fmt(a.duration);
+  const p=el.querySelector(".prog");
+  if(a.duration&&document.activeElement!==p)p.value=a.currentTime/a.duration*1000;
+  if(!light)el.querySelector(".file").textContent=c.file||"Nenhum arquivo escolhido";
+}
+
+function toggle(c){
+  const a=c.audio;
+  if(a.paused){
+    a.volume=c.fin>0?0:c.vol;
+    a.play().then(()=>{fade(c,c.vol,c.fin);render(c)}).catch(()=>{});
+  }else{
+    fade(c,0,c.fout,()=>{a.pause();a.volume=c.vol;render(c)});
+  }
+}
+function stop(c){
+  const a=c.audio;
+  if(a.paused){a.currentTime=0;render(c);return}
+  fade(c,0,c.fout,()=>{a.pause();a.currentTime=0;a.volume=c.vol;render(c)});
+}
+
+$("#addCue").onclick=()=>addCue();
+$("#stopAll").onclick=()=>cues.forEach(c=>{if(!c.audio.paused)stop(c)});
+defaults.forEach(addCue);
+
+/* ---------- Conversor ---------- */
+let srcFile=null,srcBuf=null,srcUrl=null;
+const msg=(t,k)=>{const m=$("#cMsg");m.textContent=t;m.className="msg"+(k?" "+k:"")};
+const drop=$("#drop"),fi=$("#convFile");
+drop.onclick=()=>fi.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fi.click()}};
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])});
+fi.onchange=e=>{if(e.target.files[0])load(e.target.files[0])};
+
+async function load(f){
+  srcFile=f;srcBuf=null;lastMp3=null;$("#cSave").disabled=true;
+  $("#cGo").disabled=true;$("#cPreview").disabled=true;
+  msg("Lendo o arquivo…");
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    srcBuf=await ac.decodeAudioData(await f.arrayBuffer());
+    ac.close();
+  }catch(err){
+    msg("Não consegui abrir esse formato neste navegador. Tente o Chrome ou outro arquivo.","err");
+    return;
+  }
+  if(srcUrl)URL.revokeObjectURL(srcUrl);
+  srcUrl=URL.createObjectURL(f);
+  $("#cAudio").src=srcUrl;
+  const d=srcBuf.duration;
+  $("#cStart").value=0;$("#cEnd").value=d.toFixed(1);
+  $("#convInfo").textContent=f.name+" — duração "+fmt(d)+", "+srcBuf.numberOfChannels+" canal(is), "+srcBuf.sampleRate+" Hz.";
+  $("#cGo").disabled=false;$("#cPreview").disabled=false;
+  msg("");
+}
+
+function range(){
+  const d=srcBuf.duration;
+  let s=Math.max(0,+$("#cStart").value||0),e=Math.min(d,+$("#cEnd").value||d);
+  if(e<=s){s=0;e=d}
+  return [s,e];
+}
+
+$("#cPreview").onclick=()=>{
+  const a=$("#cAudio"),[s,e]=range();
+  a.currentTime=s;a.play();
+  a.ontimeupdate=()=>{if(a.currentTime>=e){a.pause();a.ontimeupdate=null}};
+};
+
+$("#cGo").onclick=async()=>{
+  if(!srcBuf)return;
+  if(!window.lamejs){msg("O codificador MP3 não carregou. Conecte à internet uma vez e recarregue a página.","err");return}
+  $("#cAudio").pause();
+  const [s,e]=range(),kbps=+$("#cKbps").value,fd=+$("#cFade").value||0;
+  const sr=srcBuf.sampleRate,ch=Math.min(2,srcBuf.numberOfChannels);
+  const i0=Math.floor(s*sr),i1=Math.floor(e*sr),n=i1-i0;
+  const fadeN=Math.min(Math.floor(fd*sr),Math.floor(n/2));
+  const data=[];
+  for(let c=0;c<ch;c++)data.push(srcBuf.getChannelData(c).subarray(i0,i1));
+  const enc=new lamejs.Mp3Encoder(ch,sr,kbps),out=[],B=1152;
+  const prog=$("#cProg");prog.hidden=false;prog.value=0;
+  $("#cGo").disabled=true;msg("Convertendo…");
+  const toI16=(arr,off,len)=>{
+    const r=new Int16Array(len);
+    for(let i=0;i<len;i++){
+      let v=arr[off+i],g=1;
+      if(fadeN){
+        const p=off+i;
+        if(p<fadeN)g=p/fadeN;
+        else if(p>n-fadeN)g=(n-p)/fadeN;
+      }
+      v=Math.max(-1,Math.min(1,v*g));
+      r[i]=v<0?v*32768:v*32767;
+    }
+    return r;
+  };
+  for(let off=0,k=0;off<n;off+=B,k++){
+    const len=Math.min(B,n-off);
+    const l=toI16(data[0],off,len);
+    const buf=ch===2?enc.encodeBuffer(l,toI16(data[1],off,len)):enc.encodeBuffer(l);
+    if(buf.length)out.push(buf);
+    if(k%200===0){prog.value=off/n;await new Promise(r=>setTimeout(r))}
+  }
+  const end=enc.flush();if(end.length)out.push(end);
+  prog.value=1;
+  const blob=new Blob(out,{type:"audio/mpeg"});
+  lastMp3={blob,name:srcFile.name.replace(/\.[^.]+$/,"")+".mp3"};
+  $("#cSave").disabled=!user;
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=srcFile.name.replace(/\.[^.]+$/,"")+".mp3";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  $("#cGo").disabled=false;
+  msg("Pronto! O MP3 foi baixado ("+(blob.size/1048576).toFixed(1)+" MB). Agora é só escolher no painel.","ok");
+};
+
+/* ---------- Banco (Supabase) ---------- */
+const ok=SUPABASE_ANON_KEY&&!SUPABASE_ANON_KEY.startsWith("COLE")&&window.supabase;
+const sb=ok?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+const dbMsg=(t,k)=>{const m=$("#dbMsg");m.textContent=t;m.className="hint"+(k?" err":"")};
+const cache={};
+const slug=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"-").slice(0,80);
+
+function fillLib(c){
+  const s=$("#cue"+c.id+" .lib");if(!s)return;
+  s.innerHTML="";
+  const o0=document.createElement("option");o0.value="";o0.textContent="Da biblioteca…";s.appendChild(o0);
+  lib.forEach(a=>{const o=document.createElement("option");o.value=a.id;o.textContent=a.nome;s.appendChild(o)});
+  s.disabled=!user;s.value=c.audioId||"";
+}
+async function refreshLib(){
+  const {data,error}=await sb.from("formatura_audios").select("id,nome,arquivo_path").order("nome");
+  if(error){dbMsg("Erro ao listar a biblioteca: "+error.message,true);return}
+  lib=data;cues.forEach(fillLib);
+}
+async function getBlob(a){
+  if(cache[a.id])return cache[a.id];
+  const {data,error}=await sb.storage.from(BUCKET).download(a.arquivo_path);
+  if(error)throw error;
+  return cache[a.id]=data;
+}
+async function pickLib(c,id){
+  const a=lib.find(x=>x.id===id);if(!a)return;
+  dbMsg("Baixando "+a.nome+"…");
+  try{setSource(c,await getBlob(a),a.nome);c.audioId=id;dbMsg("")}
+  catch(err){dbMsg("Erro ao baixar: "+err.message,true)}
+}
+async function upload(blob,nome){
+  const path=Date.now()+"-"+slug(nome);
+  const up=await sb.storage.from(BUCKET).upload(path,blob,{contentType:blob.type||"audio/mpeg"});
+  if(up.error)throw up.error;
+  const ins=await sb.from("formatura_audios").insert({nome:nome.replace(/\.[^.]+$/,""),arquivo_path:path,tamanho_bytes:blob.size});
+  if(ins.error)throw ins.error;
+}
+async function loadConfig(){
+  const {data,error}=await sb.from("formatura_painel").select("config").eq("id",1).maybeSingle();
+  if(error||!data||!data.config||!data.config.length)return;
+  cues.slice().forEach(c=>{c.audio.pause();if(c.url)URL.revokeObjectURL(c.url);$("#cue"+c.id).remove()});
+  cues.length=0;
+  for(const k of data.config){
+    const c=addCue(k.name);
+    c.vol=k.vol!=null?k.vol:1;c.fin=k.fin!=null?k.fin:2;c.fout=k.fout!=null?k.fout:3;
+    syncCue(c);
+    if(k.audioId&&lib.some(a=>a.id===k.audioId)){c.audioId=k.audioId;fillLib(c);await pickLib(c,k.audioId)}
+  }
+  dbMsg("Painel carregado do banco.");
+}
+async function applyUser(u){
+  user=u;
+  $("#loginForm").hidden=!!u;$("#userBar").hidden=!u;$("#dbBar").hidden=!u;
+  $("#cSave").disabled=!(u&&lastMp3);
+  if(u){
+    $("#authMsg").textContent="";$("#userMail").textContent=u.email;
+    await refreshLib();await loadConfig();
+  }else{
+    $("#authMsg").textContent="Entre para usar a biblioteca salva no banco.";
+    lib=[];cues.forEach(fillLib);
+  }
+}
+
+if(!sb){
+  $("#authMsg").textContent="Modo local (sem banco): cole a anon key do Supabase no início do script para ativar a biblioteca.";
+}else{
+  $("#loginForm").hidden=false;
+  $("#authMsg").textContent="Entre para usar a biblioteca salva no banco.";
+  sb.auth.getSession().then(r=>applyUser(r.data.session?r.data.session.user:null));
+  $("#loginBtn").onclick=async()=>{
+    const r=await sb.auth.signInWithPassword({email:$("#lgEmail").value.trim(),password:$("#lgPass").value});
+    if(r.error){$("#authMsg").textContent="Erro ao entrar: "+r.error.message;return}
+    $("#lgPass").value="";applyUser(r.data.user);
+  };
+  $("#lgPass").onkeydown=e=>{if(e.key==="Enter")$("#loginBtn").click()};
+  $("#logoutBtn").onclick=async()=>{await sb.auth.signOut();applyUser(null)};
+  $("#upLib").onclick=()=>$("#upLibIn").click();
+  $("#upLibIn").onchange=async e=>{
+    for(const f of e.target.files){
+      dbMsg("Enviando "+f.name+"…");
+      try{await upload(f,f.name)}catch(err){dbMsg("Erro ao enviar: "+err.message,true);return}
+    }
+    e.target.value="";await refreshLib();dbMsg("Enviado para a biblioteca.");
+  };
+  $("#saveCfg").onclick=async()=>{
+    const config=cues.map(c=>({name:c.name,audioId:c.audioId||null,vol:c.vol,fin:c.fin,fout:c.fout}));
+    const r=await sb.from("formatura_painel").upsert({id:1,config,atualizado_em:new Date().toISOString()});
+    dbMsg(r.error?"Erro ao salvar: "+r.error.message:"Painel salvo no banco.",!!r.error);
+  };
+  $("#cSave").onclick=async()=>{
+    if(!lastMp3||!user)return;
+    $("#cSave").disabled=true;msg("Salvando no banco…");
+    try{await upload(lastMp3.blob,lastMp3.name);await refreshLib();msg("Salvo na biblioteca. Já aparece na lista de cada momento.","ok")}
+    catch(err){msg("Erro ao salvar: "+err.message,"err")}
+    $("#cSave").disabled=false;
+  };
+}
+})();
+</script>
+</body>
+</html>
